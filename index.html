@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d1310">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Dune Crushers</title>
+<meta name="claude:search" content="Dune Crushers is a portrait 3D monster truck racing game for phones. The player drags to steer, holds Nitro to boost and Brake to drift, and races eight monster cars and trucks over desert dunes, jumps and crushable junk cars. Three tracks, all open from the start, with coins to collect. Low-poly arcade kart-style racer.">
+<style>
+:root{--ink:#1d1310;--bone:#fff1d6;--haz:#ffc21a;--red:#e5341d;--sky:#25b4d4;--dim:#b89f86;
+  --face:Impact,'Avenir Next Condensed','Roboto Condensed','sans-serif-condensed','Arial Narrow',sans-serif;
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#120b09;color:var(--bone);font-family:var(--face);overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stage{position:absolute;inset:0;margin:auto;width:100%;max-width:calc(100dvh*.6);overflow:hidden;background:var(--ink);container-type:size}
+canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+svg{display:block}
+.screen{position:absolute;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+.num{font-variant-numeric:tabular-nums}
+
+/* in race */
+#hud{pointer-events:none}
+#pos{position:absolute;left:16px;top:calc(var(--st) + 8px);transform:skewX(-8deg);line-height:.82;text-shadow:0 3px 0 rgba(29,19,16,.55)}
+#pos b{font-size:92px;font-weight:900;color:var(--haz)}#pos span{font-size:30px}
+#lap{position:absolute;left:18px;top:calc(var(--st) + 92px);font-size:20px;letter-spacing:.03em;text-shadow:0 2px 0 rgba(29,19,16,.6)}
+#clock{position:absolute;left:0;right:0;top:calc(var(--st) + 14px);text-align:center;font-size:24px;text-shadow:0 2px 0 rgba(29,19,16,.6)}
+#clock i{display:flex;gap:6px;justify-content:center;align-items:center;font-style:normal;color:var(--haz);font-size:20px;margin-top:2px}
+.dot{width:15px;height:15px;border-radius:50%;background:var(--haz);border:3px solid #d98a10;display:inline-block;flex:none}
+#pause{position:absolute;right:12px;top:calc(var(--st) + 10px);width:48px;height:48px;border-radius:12px;background:rgba(29,19,16,.62);pointer-events:auto;display:grid;place-items:center}
+#map{position:absolute;right:10px;top:calc(var(--st) + 64px);width:104px;height:104px}
+#speed{position:absolute;left:0;right:0;bottom:calc(var(--sb) + 26px);text-align:center;line-height:.9;transform:skewX(-8deg);text-shadow:0 3px 0 rgba(29,19,16,.6)}
+#speed b{font-size:56px;font-weight:900}#speed span{display:block;font-size:16px;color:var(--bone);opacity:.85}
+.pad{position:absolute;bottom:calc(var(--sb) + 22px);width:98px;height:98px;border-radius:50%;pointer-events:auto;display:grid;place-items:center;font-size:21px;background:rgba(29,19,16,.62);border:4px solid rgba(255,241,214,.35)}
+.pad.on{transform:scale(.93)}
+#brake{left:16px}#brake.on{background:var(--red);border-color:var(--bone)}
+#nitro{right:16px;width:112px;height:112px;border:0;background:conic-gradient(var(--sky) calc(var(--n,0)*1turn),rgba(29,19,16,.6) 0)}
+#nitro::before{content:"";position:absolute;inset:9px;border-radius:50%;background:#12384a}
+#nitro.on::before{background:var(--sky)}#nitro.dry{opacity:.6}
+#nitro span{position:relative;font-size:24px;transform:skewX(-8deg)}
+#knob{position:absolute;width:128px;height:10px;margin:-5px 0 0 -64px;border-radius:5px;background:rgba(255,241,214,.28);display:none}
+#knob i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(255,241,214,.55);border:4px solid var(--bone)}
+#pops{position:absolute;left:0;right:0;top:27%;text-align:center}
+#pops div{font-size:34px;line-height:1.05;transform:skewX(-8deg);color:var(--haz);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;animation:pop 1.25s both}
+#pops div.hot{color:#ff8a5c}#pops div.cool{color:#8fe9ff}
+@keyframes pop{0%{opacity:0;scale:1.7}14%{opacity:1;scale:1}72%{opacity:1;translate:0 0}100%{opacity:0;translate:0 -34px}}
+#big{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:150px;font-weight:900;line-height:1;color:var(--haz);-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;transform:skewX(-8deg)}
+#big.hit{animation:slam .8s both}
+@keyframes slam{0%{opacity:0;scale:2.2}18%{opacity:1;scale:1}75%{opacity:1}100%{opacity:0;scale:.9}}
+#tip{position:absolute;left:28px;right:28px;bottom:calc(var(--sb) + 150px);text-align:center;font-size:22px;line-height:1.3;transition:opacity .4s;opacity:0;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+#tip.on{opacity:1}
+#rush{position:absolute;inset:0;opacity:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 42%,transparent 0 4deg,rgba(255,250,235,.5) 4.4deg 4.9deg,transparent 5.4deg 11deg);-webkit-mask:radial-gradient(circle at 50% 42%,transparent 34%,#000 85%);mask:radial-gradient(circle at 50% 42%,transparent 34%,#000 85%)}
+
+/* garage */
+#menu{justify-content:space-between}
+#menu header{display:flex;justify-content:space-between;align-items:flex-start;padding:calc(var(--st) + 14px) 16px 0}
+h1{font-size:clamp(44px,14.5cqw,74px);line-height:.84;font-weight:900;transform:skewX(-8deg);transform-origin:0 100%;color:var(--haz);-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;text-transform:uppercase}
+.side{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.purse{display:flex;align-items:center;gap:7px;font-size:24px;background:rgba(29,19,16,.72);border-radius:12px;padding:0 12px;height:44px}
+.ico{width:44px;height:44px;border-radius:12px;background:rgba(29,19,16,.72);display:grid;place-items:center}
+#swipe{flex:1;display:flex;align-items:center;justify-content:space-between;padding:0 8px;min-height:0}
+.arr{width:52px;height:76px;display:grid;place-items:center;filter:drop-shadow(0 3px 0 rgba(29,19,16,.6))}
+#panel{background:var(--ink);padding:16px 16px calc(var(--sb) + 16px);position:relative}
+#panel::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px;background:repeating-linear-gradient(115deg,var(--haz) 0 18px,var(--ink) 18px 36px)}
+.title{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.title h2{font-size:38px;font-weight:900;line-height:1;transform:skewX(-8deg)}.title span{font-size:18px;color:var(--dim)}
+.stats{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:7px 10px;align-items:center;margin:12px 0 16px;font-size:16px;color:var(--dim)}
+.bar{height:10px;background:#3a2a22;transform:skewX(-20deg)}.bar i{display:block;height:100%;background:var(--bone);transition:width .25s}
+#tracks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.trk{background:#2e201a;border-radius:10px;padding:8px 6px;text-align:center;font-size:16px;line-height:1.1;border:3px solid transparent;min-height:112px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.trk svg{width:52px;height:46px}.trk path{fill:none;stroke:var(--dim);stroke-width:5;stroke-linejoin:round}
+.trk small{font-size:14px;color:var(--dim);font-family:inherit}
+.trk.on{border-color:var(--haz)}.trk.on path{stroke:var(--haz)}
+.go{display:block;width:100%;height:68px;border-radius:12px;background:var(--red);color:#fff;font-size:36px;box-shadow:inset 0 -6px 0 rgba(0,0,0,.24)}
+.go:active{box-shadow:none;transform:translateY(2px)}
+.go .dot{width:22px;height:22px;vertical-align:-2px;margin:0 3px 0 8px;border-color:#a8660a}
+
+/* sheets */
+.sheet{background:rgba(29,19,16,.84);justify-content:center;padding:calc(var(--st) + 20px) 20px calc(var(--sb) + 20px)}
+.sheet h2{font-size:62px;line-height:.95;transform:skewX(-8deg);color:var(--haz);font-weight:900}
+.sheet p{font-size:20px;color:var(--bone);margin:6px 0 14px}
+.sheet .go{margin-top:12px}.sheet .alt{background:#4b3930;height:56px;font-size:26px}
+#board{list-style:none;padding:0;font-size:20px}
+#board li{display:grid;grid-template-columns:30px 14px 1fr auto;gap:10px;align-items:center;height:37px;padding:0 10px}
+#board li i{width:14px;height:22px;transform:skewX(-14deg)}#board li:nth-child(odd){background:rgba(255,241,214,.06)}
+#board li.me{background:var(--haz);color:var(--ink)}
+#earn{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:19px;margin:14px 0 2px;color:var(--dim)}#earn b{color:var(--bone);font-weight:400}
+#earn .tot{width:100%;font-size:32px;color:var(--haz);display:flex;align-items:center;gap:8px}
+#load{background:var(--ink);align-items:center;justify-content:center;font-size:24px;text-align:center;padding:30px;z-index:9;transition:opacity .35s}
+@container (max-height:700px){.trk svg{display:none}.trk{min-height:0}.stats{margin:8px 0 10px}#board li{height:31px;font-size:18px}.sheet h2{font-size:48px}.go{height:58px}}
+@media (prefers-reduced-motion:reduce){#rush{display:none}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" aria-label="Dune Crushers race view"></canvas>
+  <div id="rush"></div>
+
+  <section id="hud" class="screen">
+    <div id="pos"><b class="num">8</b><span>/8</span></div>
+    <div id="lap">Lap 1/2</div>
+    <div id="clock" class="num"><span>0:00.0</span><i><em class="dot"></em><b>0</b></i></div>
+    <canvas id="map" width="208" height="208"></canvas>
+    <div id="pops"></div><div id="big"></div><div id="tip"></div>
+    <div id="knob"><i></i></div>
+    <div id="speed"><b class="num">0</b><span>km/h</span></div>
+    <button id="pause" aria-label="Pause"><svg width="20" height="22"><path d="M2 1h5v20H2zM13 1h5v20h-5z" fill="#fff1d6"/></svg></button>
+    <button id="brake" class="pad">Brake</button>
+    <button id="nitro" class="pad"><span>Nitro</span></button>
+  </section>
+
+  <section id="menu" class="screen">
+    <header>
+      <h1>Dune<br>Crushers</h1>
+      <div class="side">
+        <div class="purse"><i class="dot"></i><b id="coins" class="num">0</b></div>
+        <button class="ico" id="snd" aria-label="Sound"></button>
+      </div>
+    </header>
+    <div id="swipe">
+      <button class="arr" id="prev" aria-label="Previous vehicle"><svg width="30" height="48"><path d="M26 4 6 24l20 20" fill="none" stroke="#fff1d6" stroke-width="8"/></svg></button>
+      <button class="arr" id="next" aria-label="Next vehicle"><svg width="30" height="48"><path d="m4 4 20 20L4 44" fill="none" stroke="#fff1d6" stroke-width="8"/></svg></button>
+    </div>
+    <div id="panel">
+      <div class="title"><h2 id="vname"></h2><span id="vkind"></span></div>
+      <div class="stats" id="stats"></div>
+      <div id="tracks"></div>
+      <button class="go" id="go">Race</button>
+    </div>
+  </section>
+
+  <section id="paused" class="screen sheet">
+    <h2>Paused</h2><p>The dust will wait.</p>
+    <button class="go" id="resume">Resume</button>
+    <button class="go alt" id="restart">Restart race</button>
+    <button class="go alt" id="quit">Garage</button>
+  </section>
+
+  <section id="result" class="screen sheet">
+    <h2 id="rtitle"></h2><p id="rsub"></p>
+    <ol id="board"></ol>
+    <div id="earn"></div>
+    <button class="go" id="again">Race again</button>
+    <button class="go alt" id="garage">Garage</button>
+  </section>
+
+  <div id="load" class="screen on">Rolling out of the garage…</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="js/shadow.js"></script>
+<script src="js/ao.js"></script>
+<script src="js/tone.js"></script>
+<script src="js/haze.js"></script>
+<script src="js/bloom.js"></script>
+<script src="js/lens.js"></script>
+<script src="js/noise.js"></script>
+<script src="js/world.js"></script>
+<script src="js/water.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
